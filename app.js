@@ -1,37 +1,252 @@
 import * as THREE from 'three';
 
-const canvas=document.querySelector('#scene'), loading=document.querySelector('#loading');
+const canvas = document.querySelector('#scene');
+const loading = document.querySelector('#loading');
 let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas,antialias:innerWidth>700,alpha:true,powerPreference:'high-performance'});}catch{document.querySelector('#error').hidden=false;loading.remove();throw new Error('WebGL unavailable');}
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.45:1.8));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
-const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,100);camera.position.set(0,.15,9.3);
-scene.add(new THREE.AmbientLight(0xffb7c8,1.15));
-const key=new THREE.PointLight(0xff315c,48,14);key.position.set(2,3,3);scene.add(key);
-const rim=new THREE.PointLight(0x7d63ff,32,12);rim.position.set(-3,1,-2);scene.add(rim);
-const fill=new THREE.PointLight(0xffd5de,14,10);fill.position.set(-2,-2,4);scene.add(fill);
-const root=new THREE.Group();scene.add(root);
-const rose=new THREE.Group();root.add(rose);
-const stemMat=new THREE.MeshStandardMaterial({color:0x234d32,roughness:.48,metalness:.18});
-function tube(points,r,mat){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),mat);rose.add(mesh);return mesh;}
-// stem gently leans as it descends
-tube([[0,.05,0],[.02,-.6,0],[-.07,-1.35,.04],[.02,-2.35,.08]],.055,stemMat);
-function leaf(x,y,z,angle){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.z=angle;const geo=new THREE.SphereGeometry(1,24,16);geo.scale(.48,.16,.08);const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x28623b,roughness:.38,metalness:.12,side:THREE.DoubleSide}));g.add(m);tube([[0,0,.065],[.2,.015,.07],[.43,0,.06]],.012,new THREE.MeshStandardMaterial({color:0x81b777,metalness:.28}));rose.add(g);return g;}
-leaf(-.02,-.85,.02,-.6);leaf(.02,-1.3,0,.48);
-const bloom=new THREE.Group();bloom.position.y=.2;rose.add(bloom);
-const petalMat=new THREE.MeshPhysicalMaterial({color:0xc50932,roughness:.25,metalness:.17,clearcoat:.85,clearcoatRoughness:.2,side:THREE.DoubleSide,emissive:0x43000c,emissiveIntensity:.8});
-const petalInner=new THREE.MeshPhysicalMaterial({color:0xf32650,roughness:.2,metalness:.12,clearcoat:1,side:THREE.DoubleSide,emissive:0x80051d,emissiveIntensity:.55});
-// Parametric petal with cupped profile, tapered base, softly scalloped crown.
-function makePetal(length,width,material){const verts=[],idx=[],rows=20,cols=14;for(let i=0;i<=rows;i++){const u=i/rows;for(let j=0;j<=cols;j++){const v=j/cols*2-1;const w=width*Math.pow(Math.sin(Math.PI*(u*.88+.06)),.72)*(1+.12*Math.cos(v*Math.PI));const x=v*w*.5;const y=length*u;const z=.19*Math.sin(Math.PI*u)+.1*v*v*Math.sin(Math.PI*u)-.08*u;verts.push(x,y,z);if(i<rows&&j<cols){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,b,b+1,a+1);}}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();return new THREE.Mesh(geo,material);}
-const petals=[];
-for(let layer=0;layer<3;layer++){const n=layer===0?7:layer===1?8:9;for(let i=0;i<n;i++){const angle=i/n*Math.PI*2+layer*.34;const group=new THREE.Group();group.rotation.y=angle;const p=makePetal(layer===0?.85:layer===1?1.16:1.42,layer===0?.57:layer===1?.7:.78,layer===0?petalInner:petalMat);p.position.y=-.06;p.rotation.x=layer===0?-.44:layer===1?-.61:-.78;group.add(p);group.position.set(Math.sin(angle)*(.03+layer*.02),.04-layer*.025,Math.cos(angle)*(.03+layer*.02));group.userData={open:layer===0?-.62:layer===1?-.82:-1.02,closed:-.12,delay:layer*.22};group.rotation.x=group.userData.closed;group.rotation.z=layer*.035; bloom.add(group);petals.push(group);}}
-// compact glowing heart
-const heart=new THREE.Mesh(new THREE.SphereGeometry(.22,24,20),new THREE.MeshPhysicalMaterial({color:0x6e001b,roughness:.22,metalness:.35,emissive:0xff153e,emissiveIntensity:1.1}));heart.scale.set(1,.7,1);heart.position.y=.16;bloom.add(heart);
-// fine holographic orbit arcs
-const holoMat=new THREE.MeshBasicMaterial({color:0xff4b76,transparent:true,opacity:.46,blending:THREE.AdditiveBlending});
-for(let k=0;k<3;k++){const pts=[];for(let i=0;i<=160;i++){const a=i/160*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*(.92+k*.16),Math.sin(a)*(.18+k*.045)+.06,Math.sin(a)*(.92+k*.16)));}const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),holoMat.clone());line.rotation.x=.45+k*.22;line.rotation.z=(k-1)*.25;bloom.add(line);}
-const count=innerWidth<700?280:480, positions=new Float32Array(count*3), seeds=new Float32Array(count*3);for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,r=1.3+Math.random()*2.9;positions[i*3]=Math.cos(a)*r;positions[i*3+1]=(Math.random()-.48)*4.4;positions[i*3+2]=Math.sin(a)*r;seeds[i*3]=Math.random()*8;seeds[i*3+1]=Math.random()*6;seeds[i*3+2]=.5+Math.random()*.9;}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(positions,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xff7897,size:.022,transparent:true,opacity:.68,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(pts);
-let dragging=false,lastX=0,lastY=0,targetRotY=0,targetRotX=0,paused=false;canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!dragging)return;targetRotY+=(e.clientX-lastX)*.009;targetRotX+=(e.clientY-lastY)*.005;targetRotX=THREE.MathUtils.clamp(targetRotX,-.48,.48);lastX=e.clientX;lastY=e.clientY});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-document.querySelector('#soundless').addEventListener('click',e=>{paused=!paused;e.currentTarget.querySelector('span').textContent=paused?'▶':'Ⅱ';e.currentTarget.setAttribute('aria-label',paused?'Возобновить движение':'Приостановить движение')});
-const clock=new THREE.Clock();let elapsed=0;
-function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.position.z=w<700?9.8:9.3;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,w<700?1.45:1.8));renderer.setSize(w,h,false);}addEventListener('resize',resize,{passive:true});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(!paused)elapsed+=dt;const t=elapsed;root.position.set(innerWidth<700?.5:.8,-.25,0);root.rotation.y+=(targetRotY+(paused?0:t*.13)-root.rotation.y)*.035;root.rotation.x+=(targetRotX+Math.sin(t*.35)*.045-root.rotation.x)*.035;root.position.y=-.25+Math.sin(t*.72)*.045;for(const p of petals){const progress=THREE.MathUtils.clamp((t-p.userData.delay)/2.8,0,1);const smooth=progress*progress*(3-2*progress);p.rotation.x=THREE.MathUtils.damp(p.rotation.x,THREE.MathUtils.lerp(p.userData.closed,p.userData.open,smooth),2.1,dt);}bloom.rotation.y=Math.sin(t*.42)*.1;heart.material.emissiveIntensity=.9+Math.sin(t*2)*.28;pts.rotation.y=t*.018;const pos=pg.attributes.position;for(let i=0;i<count;i++){const q=i*3;pos.array[q+1]+=dt*(.08+seeds[q+2]*.12);if(pos.array[q+1]>2.5)pos.array[q+1]=-2.5;pos.array[q]+=(Math.sin(t+seeds[q])*.0008); }pos.needsUpdate=true;renderer.render(scene,camera);if(t>3.2)loading.classList.add('done');}animate();
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: innerWidth > 700, alpha: true, powerPreference: 'high-performance' });
+} catch {
+  document.querySelector('#error').hidden = false;
+  loading.remove();
+  throw new Error('WebGL unavailable');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.35 : 1.65));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.35;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, .1, 100);
+camera.position.set(0, .15, 7.2);
+scene.add(new THREE.AmbientLight(0xffb0c1, .7));
+const key = new THREE.PointLight(0xff174b, 38, 12);
+key.position.set(1, 2, 3);
+scene.add(key);
+const rim = new THREE.PointLight(0x8e315f, 20, 10);
+rim.position.set(-3, 1, -2);
+scene.add(rim);
+const fill = new THREE.PointLight(0xffb1c2, 12, 9);
+fill.position.set(-2, -1, 3);
+scene.add(fill);
+
+const root = new THREE.Group();
+scene.add(root);
+const rose = new THREE.Group();
+root.add(rose);
+const stemMat = new THREE.MeshStandardMaterial({ color: 0x153624, roughness: .7, metalness: .08 });
+function tube(points, radius, material) {
+  const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, radius, 7, false), material);
+  rose.add(mesh);
+  return mesh;
+}
+tube([[0, -.2, 0], [.02, -.7, 0], [-.04, -1.2, .03], [.02, -1.75, .04]], .035, stemMat);
+function leaf(x, y, z, angle) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  group.rotation.z = angle;
+  const geometry = new THREE.SphereGeometry(1, 20, 12);
+  geometry.scale(.35, .1, .055);
+  group.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x21462e, roughness: .65 })));
+  rose.add(group);
+}
+leaf(-.02, -.75, 0, -.55);
+leaf(.01, -1.15, 0, .52);
+
+const bloom = new THREE.Group();
+bloom.position.set(0, .12, 0);
+rose.add(bloom);
+const petalColors = [0xff3c68, 0xd90a3b, 0xb60534];
+const petalMaterials = petalColors.map((color, index) => new THREE.MeshPhysicalMaterial({
+  color,
+  roughness: .31,
+  metalness: .1,
+  clearcoat: .7,
+  clearcoatRoughness: .25,
+  side: THREE.DoubleSide,
+  emissive: index === 0 ? 0x68051e : 0x30000d,
+  emissiveIntensity: index === 0 ? .68 : .44
+}));
+
+function makePetal(length, width) {
+  const vertices = [];
+  const indices = [];
+  const rows = 22;
+  const columns = 16;
+  for (let row = 0; row <= rows; row++) {
+    const u = row / rows;
+    for (let column = 0; column <= columns; column++) {
+      const v = column / columns * 2 - 1;
+      const profile = Math.pow(Math.sin(Math.PI * (.035 + .46 * u)), .84);
+      const w = width * profile * (1 + .08 * Math.cos(v * Math.PI));
+      const x = v * w * .5;
+      const y = length * u - .11 * Math.abs(v) * u;
+      const z = .18 * Math.sin(Math.PI * u) - .12 * v * v * Math.sin(Math.PI * u) - .03 * u;
+      vertices.push(x, y, z);
+      if (row < rows && column < columns) {
+        const a = row * (columns + 1) + column;
+        const b = a + columns + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const petals = [];
+const layers = [
+  { count: 7, length: .7, width: .43, angle: .24, radius: .015, color: 0 },
+  { count: 9, length: .95, width: .58, angle: .84, radius: .035, color: 1 },
+  { count: 11, length: 1.16, width: .7, angle: 1.26, radius: .055, color: 2 }
+];
+for (let layer = 0; layer < layers.length; layer++) {
+  const config = layers[layer];
+  for (let i = 0; i < config.count; i++) {
+    const angle = i / config.count * Math.PI * 2 + layer * .31;
+    const group = new THREE.Group();
+    group.rotation.y = angle;
+    group.position.set(Math.sin(angle) * config.radius, .035 - layer * .025, Math.cos(angle) * config.radius);
+    const geometry = makePetal(config.length, config.width);
+    const petal = new THREE.Mesh(geometry, petalMaterials[config.color]);
+    const sparkles = new THREE.Points(geometry, new THREE.PointsMaterial({
+      color: layer === 0 ? 0xffa4b8 : 0xff718f,
+      size: innerWidth < 700 ? .012 : .014,
+      transparent: true,
+      opacity: layer === 2 ? .38 : .52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    petal.add(sparkles);
+    petal.rotation.x = .02;
+    group.add(petal);
+    group.userData = { petal, open: config.angle, delay: layer * .22 };
+    bloom.add(group);
+    petals.push(group);
+  }
+}
+
+const heart = new THREE.Mesh(
+  new THREE.SphereGeometry(.14, 20, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff456d })
+);
+heart.scale.set(1, .75, .8);
+heart.position.y = .12;
+bloom.add(heart);
+
+// Fine holographic traces stay within the bloom instead of orbiting around it.
+for (let ring = 0; ring < 3; ring++) {
+  const points = [];
+  const radius = .34 + ring * .19;
+  for (let step = 0; step <= 120; step++) {
+    const angle = step / 120 * Math.PI * 2;
+    points.push(new THREE.Vector3(Math.cos(angle) * radius, .12 + Math.sin(angle) * .1, Math.sin(angle) * radius));
+  }
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color: 0xff6d8d, transparent: true, opacity: .14, blending: THREE.AdditiveBlending })
+  );
+  line.rotation.x = .35 + ring * .24;
+  line.rotation.z = (ring - 1) * .16;
+  bloom.add(line);
+}
+
+const count = innerWidth < 700 ? 560 : 900;
+const positions = new Float32Array(count * 3);
+const seeds = new Float32Array(count * 3);
+for (let i = 0; i < count; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 1.05 + Math.random() * 2.6;
+  positions[i * 3] = Math.cos(angle) * radius;
+  positions[i * 3 + 1] = (Math.random() - .5) * 4.3;
+  positions[i * 3 + 2] = Math.sin(angle) * radius;
+  seeds[i * 3] = Math.random() * 8;
+  seeds[i * 3 + 1] = Math.random() * 6;
+  seeds[i * 3 + 2] = .45 + Math.random() * .85;
+}
+const particleGeometry = new THREE.BufferGeometry();
+particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+const particles = new THREE.Points(particleGeometry, new THREE.PointsMaterial({
+  color: 0xff8099,
+  size: .014,
+  transparent: true,
+  opacity: .58,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+}));
+scene.add(particles);
+
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+let targetRotY = 0;
+let targetRotX = 0;
+let paused = false;
+canvas.addEventListener('pointerdown', event => {
+  dragging = true;
+  lastX = event.clientX;
+  lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!dragging) return;
+  targetRotY += (event.clientX - lastX) * .009;
+  targetRotX += (event.clientY - lastY) * .005;
+  targetRotX = THREE.MathUtils.clamp(targetRotX, -.4, .4);
+  lastX = event.clientX;
+  lastY = event.clientY;
+});
+canvas.addEventListener('pointerup', () => dragging = false);
+canvas.addEventListener('pointercancel', () => dragging = false);
+document.querySelector('#soundless').addEventListener('click', event => {
+  paused = !paused;
+  event.currentTarget.querySelector('span').textContent = paused ? '▶' : 'Ⅱ';
+  event.currentTarget.setAttribute('aria-label', paused ? 'Возобновить движение' : 'Приостановить движение');
+});
+
+const clock = new THREE.Clock();
+let elapsed = 0;
+function resize() {
+  const width = innerWidth;
+  const height = innerHeight;
+  camera.aspect = width / height;
+  camera.position.z = width < 700 ? 7.9 : 7.2;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.35 : 1.65));
+  renderer.setSize(width, height, false);
+}
+addEventListener('resize', resize, { passive: true });
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .04);
+  if (!paused) elapsed += dt;
+  const time = elapsed;
+  root.position.x = 0;
+  root.position.y = -.16 + Math.sin(time * .62) * .035;
+  root.rotation.y += (targetRotY + time * .1 - root.rotation.y) * .035;
+  root.rotation.x += (targetRotX + Math.sin(time * .3) * .035 - root.rotation.x) * .035;
+  for (const group of petals) {
+    const progress = THREE.MathUtils.clamp((time - group.userData.delay) / 2.7, 0, 1);
+    const smooth = progress * progress * (3 - 2 * progress);
+    group.userData.petal.rotation.x = THREE.MathUtils.damp(group.userData.petal.rotation.x, group.userData.open * smooth, 2.1, dt);
+  }
+  bloom.rotation.y = Math.sin(time * .35) * .055;
+  petalMaterials[0].emissiveIntensity = .58 + Math.sin(time * 1.6) * .12;
+  particles.rotation.y = time * .012;
+  const attribute = particleGeometry.attributes.position;
+  for (let i = 0; i < count; i++) {
+    const offset = i * 3;
+    attribute.array[offset + 1] += dt * (.06 + seeds[offset + 2] * .1);
+    if (attribute.array[offset + 1] > 2.3) attribute.array[offset + 1] = -2.3;
+    attribute.array[offset] += Math.sin(time + seeds[offset]) * .0005;
+  }
+  attribute.needsUpdate = true;
+  renderer.render(scene, camera);
+  if (time > 3.2) loading.classList.add('done');
+}
+animate();
