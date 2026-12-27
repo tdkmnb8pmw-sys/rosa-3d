@@ -59,12 +59,15 @@ bloom.position.set(0, .12, 0);
 rose.add(bloom);
 const petalColors = [0xff3c68, 0xd90a3b, 0xb60534];
 const petalMaterials = petalColors.map((color, index) => new THREE.MeshPhysicalMaterial({
-  color,
-  roughness: .31,
+  color: new THREE.Color(color).multiplyScalar(.48),
+  roughness: .4,
   metalness: .1,
   clearcoat: .7,
   clearcoatRoughness: .25,
   side: THREE.DoubleSide,
+  transparent: true,
+  opacity: .31,
+  depthWrite: false,
   emissive: index === 0 ? 0x68051e : 0x30000d,
   emissiveIntensity: index === 0 ? .68 : .44
 }));
@@ -98,11 +101,28 @@ function makePetal(length, width) {
   return geometry;
 }
 
+function makePetalParticles(length, width, count) {
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const u = .08 + Math.random() * .91;
+    const v = Math.random() * 2 - 1;
+    const profile = Math.pow(Math.sin(Math.PI * (.035 + .46 * u)), .84);
+    const w = width * profile * (1 + .08 * Math.cos(v * Math.PI));
+    const offset = i * 3;
+    positions[offset] = v * w * .5;
+    positions[offset + 1] = length * u - .11 * Math.abs(v) * u;
+    positions[offset + 2] = .18 * Math.sin(Math.PI * u) - .12 * v * v * Math.sin(Math.PI * u) - .03 * u;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  return geometry;
+}
+
 const petals = [];
 const layers = [
-  { count: 7, length: .7, width: .43, angle: .24, radius: .015, color: 0 },
-  { count: 9, length: .95, width: .58, angle: .84, radius: .035, color: 1 },
-  { count: 11, length: 1.16, width: .7, angle: 1.26, radius: .055, color: 2 }
+  { count: 8, length: .68, width: .43, angle: .26, radius: .015, color: 0 },
+  { count: 10, length: .93, width: .57, angle: .66, radius: .035, color: 1 },
+  { count: 12, length: 1.12, width: .68, angle: 1.02, radius: .055, color: 2 }
 ];
 for (let layer = 0; layer < layers.length; layer++) {
   const config = layers[layer];
@@ -113,18 +133,19 @@ for (let layer = 0; layer < layers.length; layer++) {
     group.position.set(Math.sin(angle) * config.radius, .035 - layer * .025, Math.cos(angle) * config.radius);
     const geometry = makePetal(config.length, config.width);
     const petal = new THREE.Mesh(geometry, petalMaterials[config.color]);
-    const sparkles = new THREE.Points(geometry, new THREE.PointsMaterial({
+    const sparkles = new THREE.Points(makePetalParticles(config.length, config.width, innerWidth < 700 ? 115 : 150), new THREE.PointsMaterial({
       color: layer === 0 ? 0xffa4b8 : 0xff718f,
-      size: innerWidth < 700 ? .012 : .014,
+      size: innerWidth < 700 ? .019 : .022,
       transparent: true,
-      opacity: layer === 2 ? .38 : .52,
+      opacity: layer === 2 ? .72 : .85,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }));
-    petal.add(sparkles);
-    petal.rotation.x = .02;
-    group.add(petal);
-    group.userData = { petal, open: config.angle, delay: layer * .22 };
+    const surface = new THREE.Group();
+    surface.rotation.x = .02;
+    surface.add(petal, sparkles);
+    group.add(surface);
+    group.userData = { surface, open: config.angle, delay: layer * .22 };
     bloom.add(group);
     petals.push(group);
   }
@@ -148,7 +169,7 @@ for (let ring = 0; ring < 3; ring++) {
   }
   const line = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(points),
-    new THREE.LineBasicMaterial({ color: 0xff6d8d, transparent: true, opacity: .14, blending: THREE.AdditiveBlending })
+    new THREE.LineBasicMaterial({ color: 0xff6d8d, transparent: true, opacity: .07, blending: THREE.AdditiveBlending })
   );
   line.rotation.x = .35 + ring * .24;
   line.rotation.z = (ring - 1) * .16;
@@ -233,7 +254,7 @@ function animate() {
   for (const group of petals) {
     const progress = THREE.MathUtils.clamp((time - group.userData.delay) / 2.7, 0, 1);
     const smooth = progress * progress * (3 - 2 * progress);
-    group.userData.petal.rotation.x = THREE.MathUtils.damp(group.userData.petal.rotation.x, group.userData.open * smooth, 2.1, dt);
+    group.userData.surface.rotation.x = THREE.MathUtils.damp(group.userData.surface.rotation.x, group.userData.open * smooth, 2.1, dt);
   }
   bloom.rotation.y = Math.sin(time * .35) * .055;
   petalMaterials[0].emissiveIntensity = .58 + Math.sin(time * 1.6) * .12;
