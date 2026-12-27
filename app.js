@@ -1,0 +1,37 @@
+import * as THREE from 'three';
+
+const canvas=document.querySelector('#scene'), loading=document.querySelector('#loading');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:innerWidth>700,alpha:true,powerPreference:'high-performance'});}catch{document.querySelector('#error').hidden=false;loading.remove();throw new Error('WebGL unavailable');}
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.45:1.8));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,100);camera.position.set(0,.15,9.3);
+scene.add(new THREE.AmbientLight(0xffb7c8,1.15));
+const key=new THREE.PointLight(0xff315c,48,14);key.position.set(2,3,3);scene.add(key);
+const rim=new THREE.PointLight(0x7d63ff,32,12);rim.position.set(-3,1,-2);scene.add(rim);
+const fill=new THREE.PointLight(0xffd5de,14,10);fill.position.set(-2,-2,4);scene.add(fill);
+const root=new THREE.Group();scene.add(root);
+const rose=new THREE.Group();root.add(rose);
+const stemMat=new THREE.MeshStandardMaterial({color:0x234d32,roughness:.48,metalness:.18});
+function tube(points,r,mat){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),mat);rose.add(mesh);return mesh;}
+// stem gently leans as it descends
+tube([[0,.05,0],[.02,-.6,0],[-.07,-1.35,.04],[.02,-2.35,.08]],.055,stemMat);
+function leaf(x,y,z,angle){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.z=angle;const geo=new THREE.SphereGeometry(1,24,16);geo.scale(.48,.16,.08);const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x28623b,roughness:.38,metalness:.12,side:THREE.DoubleSide}));g.add(m);tube([[0,0,.065],[.2,.015,.07],[.43,0,.06]],.012,new THREE.MeshStandardMaterial({color:0x81b777,metalness:.28}));rose.add(g);return g;}
+leaf(-.02,-.85,.02,-.6);leaf(.02,-1.3,0,.48);
+const bloom=new THREE.Group();bloom.position.y=.2;rose.add(bloom);
+const petalMat=new THREE.MeshPhysicalMaterial({color:0xc50932,roughness:.25,metalness:.17,clearcoat:.85,clearcoatRoughness:.2,side:THREE.DoubleSide,emissive:0x43000c,emissiveIntensity:.8});
+const petalInner=new THREE.MeshPhysicalMaterial({color:0xf32650,roughness:.2,metalness:.12,clearcoat:1,side:THREE.DoubleSide,emissive:0x80051d,emissiveIntensity:.55});
+// Parametric petal with cupped profile, tapered base, softly scalloped crown.
+function makePetal(length,width,material){const verts=[],idx=[],rows=20,cols=14;for(let i=0;i<=rows;i++){const u=i/rows;for(let j=0;j<=cols;j++){const v=j/cols*2-1;const w=width*Math.pow(Math.sin(Math.PI*(u*.88+.06)),.72)*(1+.12*Math.cos(v*Math.PI));const x=v*w*.5;const y=length*u;const z=.19*Math.sin(Math.PI*u)+.1*v*v*Math.sin(Math.PI*u)-.08*u;verts.push(x,y,z);if(i<rows&&j<cols){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,b,b+1,a+1);}}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();return new THREE.Mesh(geo,material);}
+const petals=[];
+for(let layer=0;layer<3;layer++){const n=layer===0?7:layer===1?8:9;for(let i=0;i<n;i++){const angle=i/n*Math.PI*2+layer*.34;const group=new THREE.Group();group.rotation.y=angle;const p=makePetal(layer===0?.85:layer===1?1.16:1.42,layer===0?.57:layer===1?.7:.78,layer===0?petalInner:petalMat);p.position.y=-.06;p.rotation.x=layer===0?-.44:layer===1?-.61:-.78;group.add(p);group.position.set(Math.sin(angle)*(.03+layer*.02),.04-layer*.025,Math.cos(angle)*(.03+layer*.02));group.userData={open:layer===0?-.62:layer===1?-.82:-1.02,closed:-.12,delay:layer*.22};group.rotation.x=group.userData.closed;group.rotation.z=layer*.035; bloom.add(group);petals.push(group);}}
+// compact glowing heart
+const heart=new THREE.Mesh(new THREE.SphereGeometry(.22,24,20),new THREE.MeshPhysicalMaterial({color:0x6e001b,roughness:.22,metalness:.35,emissive:0xff153e,emissiveIntensity:1.1}));heart.scale.set(1,.7,1);heart.position.y=.16;bloom.add(heart);
+// fine holographic orbit arcs
+const holoMat=new THREE.MeshBasicMaterial({color:0xff4b76,transparent:true,opacity:.46,blending:THREE.AdditiveBlending});
+for(let k=0;k<3;k++){const pts=[];for(let i=0;i<=160;i++){const a=i/160*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*(.92+k*.16),Math.sin(a)*(.18+k*.045)+.06,Math.sin(a)*(.92+k*.16)));}const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),holoMat.clone());line.rotation.x=.45+k*.22;line.rotation.z=(k-1)*.25;bloom.add(line);}
+const count=innerWidth<700?280:480, positions=new Float32Array(count*3), seeds=new Float32Array(count*3);for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,r=1.3+Math.random()*2.9;positions[i*3]=Math.cos(a)*r;positions[i*3+1]=(Math.random()-.48)*4.4;positions[i*3+2]=Math.sin(a)*r;seeds[i*3]=Math.random()*8;seeds[i*3+1]=Math.random()*6;seeds[i*3+2]=.5+Math.random()*.9;}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(positions,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xff7897,size:.022,transparent:true,opacity:.68,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(pts);
+let dragging=false,lastX=0,lastY=0,targetRotY=0,targetRotX=0,paused=false;canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!dragging)return;targetRotY+=(e.clientX-lastX)*.009;targetRotX+=(e.clientY-lastY)*.005;targetRotX=THREE.MathUtils.clamp(targetRotX,-.48,.48);lastX=e.clientX;lastY=e.clientY});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+document.querySelector('#soundless').addEventListener('click',e=>{paused=!paused;e.currentTarget.querySelector('span').textContent=paused?'▶':'Ⅱ';e.currentTarget.setAttribute('aria-label',paused?'Возобновить движение':'Приостановить движение')});
+const clock=new THREE.Clock();let elapsed=0;
+function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.position.z=w<700?9.8:9.3;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,w<700?1.45:1.8));renderer.setSize(w,h,false);}addEventListener('resize',resize,{passive:true});
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(!paused)elapsed+=dt;const t=elapsed;root.position.set(innerWidth<700?.5:.8,-.25,0);root.rotation.y+=(targetRotY+(paused?0:t*.13)-root.rotation.y)*.035;root.rotation.x+=(targetRotX+Math.sin(t*.35)*.045-root.rotation.x)*.035;root.position.y=-.25+Math.sin(t*.72)*.045;for(const p of petals){const progress=THREE.MathUtils.clamp((t-p.userData.delay)/2.8,0,1);const smooth=progress*progress*(3-2*progress);p.rotation.x=THREE.MathUtils.damp(p.rotation.x,THREE.MathUtils.lerp(p.userData.closed,p.userData.open,smooth),2.1,dt);}bloom.rotation.y=Math.sin(t*.42)*.1;heart.material.emissiveIntensity=.9+Math.sin(t*2)*.28;pts.rotation.y=t*.018;const pos=pg.attributes.position;for(let i=0;i<count;i++){const q=i*3;pos.array[q+1]+=dt*(.08+seeds[q+2]*.12);if(pos.array[q+1]>2.5)pos.array[q+1]=-2.5;pos.array[q]+=(Math.sin(t+seeds[q])*.0008); }pos.needsUpdate=true;renderer.render(scene,camera);if(t>3.2)loading.classList.add('done');}animate();

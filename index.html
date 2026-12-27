@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080609">
+  <meta name="description" content="Живая цифровая роза. Коснитесь экрана и поверните её в пространстве.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Rosa — живая 3D-розa">
+  <meta property="og:description" content="Интерактивная цифровая роза в вашем браузере.">
+  <meta property="og:image" content="https://YOUR-DOMAIN/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="./rose-icon.svg">
+  <title>Rosa — живая 3D-роза</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <main id="stage" aria-label="Интерактивная трёхмерная роза">
+    <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <canvas id="scene" aria-label="3D-роза. Перетаскивайте, чтобы вращать."></canvas>
+    <header class="topbar"><a class="brand" href="./" aria-label="Rosa, главная"><span class="brand-mark">✳</span> ROSA <span class="brand-dot">/</span> DIGITAL BOTANICA</a><button id="soundless" class="icon-button" title="Переключить движение" aria-label="Переключить движение"><span>Ⅱ</span></button></header>
+    <section class="caption" aria-live="polite"><div class="eyebrow"><i></i> SPECIMEN 001 <span>·</span> ETERNAL BLOOM</div><h1>Роза,<br><em>вне времени.</em></h1><p>Коснитесь и поверните цветок.<br>Он расцветает прямо сейчас.</p></section>
+    <div class="bottomline"><span>DESIGNED TO BE SHARED</span><span class="drag-hint"><span>↔</span> ПОВЕРНИТЕ ЦВЕТОК</span><span>WEBGL · 01/01</span></div>
+    <div id="loading" class="loading"><span class="loader"></span><span>РАСКРЫВАЕМ ЛЕПЕСТКИ</span></div>
+    <div id="error" class="error" hidden>Для этой розы нужен современный браузер с поддержкой WebGL.</div>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
